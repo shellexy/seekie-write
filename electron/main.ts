@@ -12,8 +12,8 @@ import {
   type MenuItemConstructorOptions,
   type BrowserWindowConstructorOptions,
 } from 'electron'
-import { extname, join, resolve } from 'node:path'
-import { statSync } from 'node:fs'
+import { extname, isAbsolute, join, resolve } from 'node:path'
+import { realpathSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type {
@@ -31,7 +31,15 @@ import { IPC } from '../shared/types'
 import * as assetStore from './lib/assetStore'
 import { getSettings, setSettings } from './lib/settings'
 import * as drafts from './lib/drafts'
-import { mtimeOf, openDocument, pickOpenFile, revealInFolder, saveDocument } from './lib/files'
+import {
+  imageRelativePath,
+  mtimeOf,
+  openDocument,
+  pickImageFile,
+  pickOpenFile,
+  revealInFolder,
+  saveDocument,
+} from './lib/files'
 import { closePrintPreview, exportFile, exportPdf, openPrintPreview, printWindow } from './lib/export'
 import { plainTextToMarkdown } from './lib/textConvert'
 import { loadWindowState, saveWindowState } from './lib/windowState'
@@ -70,6 +78,16 @@ if (!gotLock) {
   })
 
   app.whenReady().then(init)
+}
+
+/** 统一绝对路径；符号链接 / 相对路径都按真实文件比较，避免重复打开同一文档 */
+function canonicalPath(path: string): string {
+  const absolute = resolve(path)
+  try {
+    return realpathSync.native(absolute)
+  } catch {
+    return absolute
+  }
 }
 
 function pickFileFromArgv(argv: string[]): string | null {
@@ -448,6 +466,10 @@ function registerIpc(): void {
   )
 
   ipcMain.handle(IPC.fileOpenDialog, async () => pickOpenFile(mainWindow))
+  ipcMain.handle(IPC.filePickImage, async () => pickImageFile(mainWindow))
+  ipcMain.handle(IPC.fileRelativePath, async (_e, docPath: string | null, imagePath: string) =>
+    imageRelativePath(docPath, imagePath),
+  )
   ipcMain.handle(IPC.clipboardWrite, async (_e, payload: ClipboardPayload) => {
     if (!payload?.text) return false
     if (payload.html) {
@@ -471,10 +493,10 @@ function registerIpc(): void {
     if (mainWindow) mainWindow.webContents.send(IPC.openFileRequest, path)
     return true
   })
-  ipcMain.handle(IPC.fileResolve, async (_e, path: string) => resolve(path))
+  ipcMain.handle(IPC.fileResolve, async (_e, path: string) => canonicalPath(path))
   ipcMain.handle(IPC.fileReadMarkdown, async (_e, path: string, tabId: string) => {
     // 统一成绝对路径：标签的 savePath 会用于冲突检测、复制路径、在文件夹中显示
-    const result = await openDocument(resolve(path), tabId)
+    const result = await openDocument(canonicalPath(path), tabId)
     // 转换出来的内嵌图片先进内存仓库（按标签隔离），渲染进程随后即可通过 seekie-asset:// 显示
     if (result.ok && result.assets.length) assetStore.putMany(tabId, result.assets)
     return result
@@ -518,6 +540,9 @@ function registerIpc(): void {
         filePath = decodeURIComponent(new URL(src).pathname)
       } else if (src.startsWith('file:')) {
         filePath = fileURLToPath(src)
+      } else if (isAbsolute(src)) {
+        // 原生图片选择器直接给绝对路径
+        filePath = src
       } else {
         return null
       }

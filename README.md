@@ -68,7 +68,7 @@
 * **冲突检测**：同一标签保存串行化，mtime 基线随保存结果直接带回，避免自己的自动保存误报；真正的外部修改仍会暂停并提示
 * **打开非 Markdown 文档**：`@firecrawl/anydoc` 转换 Office / PDF 等；`@mdgate/html` 转 HTML；纯文本用 `GfmEscape` 转成每行一个段落（不加 `\`、不折叠），源码文件用围栏代码块保留原文；转换文档另存为时默认落在源文件目录；可选把内嵌图片直接转成 base64 data URI，打开即自包含
 * **纯文本粘贴**：编辑区普通粘贴和右键“粘贴为纯文本”都会先转成 Markdown（每行一个段落，GfmEscape 转义），代码块内保持原文
-* **本地相对图片**：打开的 .md 里 `docs/a.png` 会按文件所在目录解析（`seekie-local://` 协议），dev / AppImage / deb 都能显示，Markdown 源文本仍保持相对路径
+* **本地相对图片**：打开的 .md 里 `docs/a.png` 会按文件所在目录解析（`seekie-local://` 协议），dev / AppImage / deb 都能显示，Markdown 源文本仍保持相对路径；插入图片时，文档目录内（含子目录）的图片会保留原相对路径，不复制到 `.assets`
 * **另存命名**：`季度报告.docx` → `季度报告.docx.md`（保留原扩展名，不覆盖源文件）
 * **图片两种保存策略**：内联 base64 / 相对路径（`文档名.assets/`）；base64 保存时先用 `@aurouscia/image-compress` 压成宽度 ≤1280px 的 webp（动图 GIF / webp / SVG 跳过，静态 GIF 会压缩）
 * **大纲侧栏**：单击定位到标题并把焦点 / 光标放进编辑区（自动避开 sticky TopBar），**双击选中整章**（大纲底部的"选中字数"立刻变成该章字数）
@@ -217,7 +217,7 @@ samples/               测试用的 .docx / .md
 | 导出 PDF                                    | ✅ `%PDF-`，`printBackground: true`；打印样式隐藏标题栏 / 大纲 / 顶栏，代码块 `pre-wrap`                          |
 | 打印预览                                      | ✅ 独立预览窗口，关闭主窗口时一并退出                                                                           |
 | 边界：base64 压缩                              | ✅ 示例 docx 的 PNG 保存为 webp；动图 GIF / webp / SVG 跳过，静态 GIF 压缩                                     |
-| 打开 .md 的相对图片                              | ✅ README.md 的 `docs/*.png` 在 dev / 生产构建自然宽 2360；源文本仍为 `docs/...`                              |
+| 打开 .md 的相对图片                              | ✅ README.md 的 `docs/*.png` 在 dev / 生产构建自然宽 2360；源文本仍为 `docs/...`；插入时目录内图片保留相对路径                  |
 | 标题栏 / 顶栏                                  | ✅ 另存为是下拉箭头（与打开箭头同款）；顶栏图标 SVG 用 `--fg-muted`，分隔线 `--fg-faint`，底边 `color-mix(fg 30%)`           |
 | 打包配置                                      | ✅ electron-builder 26.18.0 `--dir` 成功；`afterPack` 把 `chrome-sandbox` 设为 4755                  |
 | \[TOC] 目录                                 | ✅ 输入/粘贴自动转换、标题变化自动更新、可整体删除；源码保留 `[TOC]`；GitHub 模式保存为静态 nav                                    |

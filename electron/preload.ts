@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '../shared/types'
 import type {
   AppInfo,
@@ -34,6 +34,16 @@ const api = {
   },
   file: {
     pickOpen: (): Promise<string | null> => ipcRenderer.invoke(IPC.fileOpenDialog),
+    pickImage: (): Promise<string | null> => ipcRenderer.invoke(IPC.filePickImage),
+    relativePath: (docPath: string, imagePath: string): Promise<string | null> =>
+      ipcRenderer.invoke(IPC.fileRelativePath, docPath, imagePath),
+    pathForFile: (file: File): string => {
+      try {
+        return webUtils.getPathForFile(file)
+      } catch {
+        return ''
+      }
+    },
     openPath: (path: string): Promise<boolean> => ipcRenderer.invoke(IPC.fileOpenPath, path),
     resolve: (path: string): Promise<string> => ipcRenderer.invoke(IPC.fileResolve, path),
     read: (path: string, tabId: string): Promise<OpenResult> =>

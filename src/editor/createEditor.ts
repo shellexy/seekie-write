@@ -10,6 +10,7 @@ import "@milkdown/crepe/theme/nord.css";
 import './crepe-dark.css'
 import { crepeFeatures, buildTopBar } from './topBarConfig'
 import { putAsset } from '../lib/assets'
+import { useApp } from '../store/app'
 import { tocPlugins, tocRemark } from './toc'
 
 /**
@@ -50,6 +51,16 @@ export interface CreateEditorOptions {
 export function createEditor(options: CreateEditorOptions): Crepe {
   const { root, defaultValue, tabId } = options
 
+  const uploadImage = (file: File) => {
+    const state = useApp.getState()
+    const active = state.tabs.find((tab) => tab.id === state.activeId)
+    return putAsset(
+      active?.id ?? tabId,
+      file,
+      active?.savePath ?? active?.sourcePath ?? null,
+    )
+  }
+
   const crepe = new Crepe({
     root,
     defaultValue,
@@ -59,9 +70,9 @@ export function createEditor(options: CreateEditorOptions): Crepe {
       // 图片统一进内存仓库，保存时按设置决定 base64 / 相对路径
       [CrepeFeature.CodeMirror]: { theme: codeMirrorTheme },
       [CrepeFeature.ImageBlock]: {
-        onUpload: (file: File) => putAsset(tabId, file),
-        inlineOnUpload: (file: File) => putAsset(tabId, file),
-        blockOnUpload: (file: File) => putAsset(tabId, file),
+        onUpload: uploadImage,
+        inlineOnUpload: uploadImage,
+        blockOnUpload: uploadImage,
       },
     },
   })

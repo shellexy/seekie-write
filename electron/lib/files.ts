@@ -1,6 +1,6 @@
 import { dialog, BrowserWindow, shell } from 'electron'
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, extname, join, relative } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import type { DocAsset, OpenResult, SaveRequest, SaveResult } from '../../shared/types'
 import { convertToMarkdown, isConvertible, isMarkdownLike, suggestedSavePath } from './anydoc'
 import { convertHtmlFile, convertPlainTextFile } from './textConvert'
@@ -262,6 +262,26 @@ export function mtimeOf(path: string | null): number | null {
 export function revealInFolder(path: string | null): void {
   if (!path) return
   shell.showItemInFolder(path)
+}
+
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'bmp']
+
+/** 从图片文件选择器取绝对路径 */
+export async function pickImageFile(win: BrowserWindow | null): Promise<string | null> {
+  const result = await dialog.showOpenDialog(win ?? undefined!, {
+    title: '插入图片',
+    properties: ['openFile'],
+    filters: [{ name: '图片', extensions: IMAGE_EXTENSIONS }],
+  })
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+}
+
+/** 图片在文档目录内（含子目录）时返回 Markdown 相对路径 */
+export function imageRelativePath(docPath: string | null, imagePath: string): string | null {
+  if (!docPath || !imagePath) return null
+  const rel = relative(dirname(docPath), imagePath)
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null
+  return `./${rel.split(sep).join('/')}`
 }
 
 export async function pickOpenFile(win: BrowserWindow | null): Promise<string | null> {

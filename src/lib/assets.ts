@@ -52,7 +52,23 @@ export async function fileToAsset(file: File, tabId: string): Promise<DocAsset> 
 }
 
 /** 供 Crepe 的 onUpload 钩子使用：返回 seekie-asset:// 地址 */
-export async function putAsset(tabId: string, file: File): Promise<string> {
+export async function putAsset(
+  tabId: string,
+  file: File,
+  docPath?: string | null,
+): Promise<string> {
+  // 拖入 / 粘贴的图片如果能拿到原始路径，且图片在文档目录内，保留相对路径
+  if (docPath) {
+    try {
+      const filePath = api.file.pathForFile(file)
+      if (filePath) {
+        const relative = await api.file.relativePath(docPath, filePath)
+        if (relative) return relative
+      }
+    } catch {
+      /* 某些 Electron/文件对象不支持取路径，按资源处理 */
+    }
+  }
   const asset = await fileToAsset(file, tabId)
   await api.asset.put(tabId, asset)
   // 交给上层登记到 TabMeta.assets

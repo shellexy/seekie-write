@@ -194,6 +194,8 @@ export const IPC = {
   textToMarkdown: 'text:to-markdown',
   // 文件
   fileOpenDialog: 'file:open-dialog',
+  filePickImage: 'file:pick-image',
+  fileRelativePath: 'file:relative-path',
   fileOpenPath: 'file:open-path',
   fileResolve: 'file:resolve',
   fileReadMarkdown: 'file:read-markdown',

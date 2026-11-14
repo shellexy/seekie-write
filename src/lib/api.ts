@@ -34,6 +34,9 @@ const mock = {
   },
   file: {
     pickOpen: async () => null,
+    pickImage: async () => null,
+    relativePath: async () => null,
+    pathForFile: (_file: File) => '',
     openPath: async () => false,
     resolve: async (path: string) => path,
     read: async (path: string): Promise<OpenResult> => ({
@@ -137,6 +140,9 @@ export interface SeekieApi {
   }
   file: {
     pickOpen: () => Promise<string | null>
+    pickImage: () => Promise<string | null>
+    relativePath: (docPath: string, imagePath: string) => Promise<string | null>
+    pathForFile: (file: File) => string
     openPath: (path: string) => Promise<boolean>
     resolve: (path: string) => Promise<string>
     read: (path: string, tabId: string) => Promise<OpenResult>

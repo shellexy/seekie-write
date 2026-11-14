@@ -3,6 +3,7 @@ import { commandsCtx, editorViewCtx, schemaCtx } from '@milkdown/kit/core'
 import { insertTableCommand } from '@milkdown/kit/preset/gfm'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { getAssetTab, putAsset } from '../lib/assets'
+import { api } from '../lib/api'
 import { useApp } from '../store/app'
 
 /** 插入一张 3×3 表格（Crepe 的 Table 特性会自动接上表格交互） */
@@ -51,23 +52,33 @@ export function insertImageBlock(ctx: Ctx, src: string): void {
   view.dispatch(tr.scrollIntoView())
 }
 
-/** 工具栏 / 右键菜单的「插入图片」：选文件 → 进资源仓库 → 插入 image-block */
+/** 工具栏 / 右键菜单的「插入图片」 */
 export function insertImageFromPicker(ctx: Ctx): void {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'image/*'
-  input.onchange = async () => {
-    const file = input.files?.[0]
-    if (!file) return
+  void (async () => {
     try {
+      const imagePath = await api.file.pickImage()
+      if (!imagePath) return
       const tabId = useApp.getState().activeId ?? getAssetTab()
-      const src = await putAsset(tabId, file)
-      insertImageBlock(ctx, src)
+      const tab = useApp.getState().tabs.find((item) => item.id === tabId)
+      const docPath = tab?.savePath ?? tab?.sourcePath ?? null
+      // 图片在文档目录内（包括子目录）时保留原相对路径，不复制到 .assets
+      const relative = docPath ? await api.file.relativePath(docPath, imagePath) : null
+      if (relative) {
+        insertImageBlock(ctx, relative)
+        return
+      }
+
+      // 目录外的图片仍按原逻辑复制进资源仓库
+      const data = await api.file.readImageData(imagePath)
+      if (!data) {
+        console.error('[insert-image] 无法读取图片', imagePath)
+        return
+      }
+      const name = imagePath.split(/[\\/]/).pop() || 'image'
+      const file = new File([data.data as BlobPart], name, { type: data.contentType })
+      insertImageBlock(ctx, await putAsset(tabId, file))
     } catch (err) {
       console.error('[insert-image] 失败', err)
-    } finally {
-      input.remove()
     }
-  }
-  input.click()
+  })()
 }
