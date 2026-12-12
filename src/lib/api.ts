@@ -105,6 +105,7 @@ const mock = {
       }
     },
     onPastePlain: (_cb: (text: string) => void) => unsub(),
+    onPasteMarkdown: (_cb: (text: string) => void) => unsub(),
   },
   text: {
     toMarkdown: async (text: string) =>
@@ -180,6 +181,7 @@ export interface SeekieApi {
   clipboard: {
     write: (payload: ClipboardPayload) => Promise<boolean>
     onPastePlain: (cb: (text: string) => void) => () => void
+    onPasteMarkdown: (cb: (text: string) => void) => () => void
   }
   text: {
     toMarkdown: (text: string) => Promise<string>

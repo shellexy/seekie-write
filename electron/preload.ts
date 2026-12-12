@@ -99,6 +99,11 @@ const api = {
       ipcRenderer.on(IPC.clipboardPastePlain, listener)
       return () => ipcRenderer.removeListener(IPC.clipboardPastePlain, listener)
     },
+    onPasteMarkdown: (cb: (text: string) => void) => {
+      const listener = (_e: unknown, text: string) => cb(text)
+      ipcRenderer.on(IPC.clipboardPasteMarkdown, listener)
+      return () => ipcRenderer.removeListener(IPC.clipboardPasteMarkdown, listener)
+    },
   },
   text: {
     toMarkdown: (text: string): Promise<string> => ipcRenderer.invoke(IPC.textToMarkdown, text),

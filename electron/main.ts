@@ -46,6 +46,8 @@ import { loadWindowState, saveWindowState } from './lib/windowState'
 
 const __dirname_ = fileURLToPath(new URL('.', import.meta.url))
 const isDev = !!process.env['ELECTRON_RENDERER_URL']
+/** 应用自己的入口脚本：dev / 冒烟测试会把它作为参数传进来，不能当成待打开文档 */
+const ENTRY_SCRIPT = join(__dirname_, 'index.js')
 
 // 必须在 app ready 之前注册：把 seekie-asset 声明成标准、安全、可流式访问的方案
 protocol.registerSchemesAsPrivileged([
@@ -68,12 +70,13 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
-  app.on('second-instance', (_event, argv) => {
+  app.on('second-instance', (_event, argv, workingDirectory) => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore()
       mainWindow.focus()
     }
-    const file = pickFileFromArgv(argv)
+    // 新实例可能从别的目录启动，相对路径要按它的 cwd 解析
+    const file = pickFileFromArgv(argv, workingDirectory)
     if (file) mainWindow?.webContents.send(IPC.openFileRequest, file)
   })
 
@@ -90,13 +93,22 @@ function canonicalPath(path: string): string {
   }
 }
 
-function pickFileFromArgv(argv: string[]): string | null {
+/**
+ * 从启动参数里挑出待打开的文件。
+ *
+ * 相对路径按 cwd 解析成绝对路径：首次启动用进程 cwd（即启动命令所在目录），
+ * second-instance 用 Electron 传来的新实例 cwd。返回绝对路径，后续去重 /
+ * 冲突检测 / 在文件夹中显示都依赖它。
+ */
+function pickFileFromArgv(argv: string[], cwd: string): string | null {
   const candidates = argv.slice(1).filter((arg) => !arg.startsWith('-') && !arg.includes('electron'))
   for (const candidate of candidates.reverse()) {
     try {
+      const absolute = isAbsolute(candidate) ? candidate : resolve(cwd, candidate)
       // 只接受普通文件：开发模式 electron-vite 会用 `.` 作为入口参数，
       // 目录不能当成待打开文档，否则会弹“暂不支持该格式（无扩展名）”。
-      if (statSync(candidate).isFile() && !candidate.endsWith('.asar')) return candidate
+      if (absolute === ENTRY_SCRIPT) continue
+      if (statSync(absolute).isFile() && !absolute.endsWith('.asar')) return absolute
     } catch {
       /* 参数不是有效路径，跳过 */
     }
@@ -318,6 +330,20 @@ function createWindow(): void {
               if (text) mainWindow?.webContents.send(IPC.clipboardPastePlain, text)
             } catch (err) {
               console.error('[clipboard] 读取纯文本失败', err)
+            }
+          })()
+        },
+      },
+      {
+        label: '粘贴为 Markdown',
+        enabled: params.editFlags.canPaste,
+        click: () => {
+          void (async () => {
+            try {
+              const text = await clipboard.readText()
+              if (text) mainWindow?.webContents.send(IPC.clipboardPasteMarkdown, text)
+            } catch (err) {
+              console.error('[clipboard] 读取 Markdown 失败', err)
             }
           })()
         },
@@ -585,7 +611,7 @@ function registerIpc(): void {
 }
 
 async function init(): Promise<void> {
-  pendingOpenFile = pickFileFromArgv(process.argv)
+  pendingOpenFile = pickFileFromArgv(process.argv, process.cwd())
   registerAssetProtocol()
   registerLocalImageProtocol()
   registerIpc()

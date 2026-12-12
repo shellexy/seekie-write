@@ -191,6 +191,7 @@ export const IPC = {
   // 剪贴板
   clipboardWrite: 'clipboard:write',
   clipboardPastePlain: 'clipboard:paste-plain',
+  clipboardPasteMarkdown: 'clipboard:paste-markdown',
   textToMarkdown: 'text:to-markdown',
   // 文件
   fileOpenDialog: 'file:open-dialog',

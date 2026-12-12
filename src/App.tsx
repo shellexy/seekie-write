@@ -12,7 +12,7 @@ import { TabStore, focusPos, scrollToPos, selectRange } from './editor/tabs'
 import { EditorSession, type EditorSnapshot } from './editor/session'
 import { runEditorCommand } from './editor/commandBus'
 import { copySelection } from './editor/clipboard'
-import { insertClipboardPlainText } from './editor/plainPaste'
+import { insertClipboardPlainText, insertClipboardMarkdown, looksLikeMarkdown } from './editor/plainPaste'
 import { createDocxImageResolver, prepareDocxMarkdown } from './lib/docxImages'
 import { replaceGithubTocWithMarker } from './lib/toc'
 
@@ -634,8 +634,8 @@ export default function App() {
         installTopBarTooltips(root)
         applyAppearance()
 
-        // 纯文本粘贴：转成 Markdown 再插入，避免单换行被折叠；
-        // 带 HTML 的富文本粘贴保持 Milkdown 默认行为。
+        // 纯文本粘贴：内容带 Markdown 标记时按 Markdown 解析（标记生效），
+        // 否则转成每行一个段落的纯文本；带 HTML 的富文本粘贴保持 Milkdown 默认行为。
         const onPaste = (event: ClipboardEvent) => {
           const data = event.clipboardData
           if (!data || event.defaultPrevented) return
@@ -645,7 +645,8 @@ export default function App() {
           if (view.state.selection.$from.parent.type.name === 'code_block') return
           event.preventDefault()
           event.stopPropagation()
-          void insertClipboardPlainText(ctx, text)
+          if (looksLikeMarkdown(text)) insertClipboardMarkdown(ctx, text)
+          else void insertClipboardPlainText(ctx, text)
         }
         root.addEventListener('paste', onPaste, true)
 
@@ -1098,6 +1099,14 @@ export default function App() {
     return api.clipboard.onPastePlain((text) => {
       const ctx = ctxRef.current
       if (ctx && text) void insertClipboardPlainText(ctx, text)
+    })
+  }, [])
+
+  // 右键菜单「粘贴为 Markdown」：按 Markdown 源码解析后插入
+  useEffect(() => {
+    return api.clipboard.onPasteMarkdown((text) => {
+      const ctx = ctxRef.current
+      if (ctx && text) insertClipboardMarkdown(ctx, text)
     })
   }, [])
 
